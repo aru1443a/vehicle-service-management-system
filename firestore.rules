@@ -1,0 +1,374 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'aru1443a@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['id', 'uid', 'loginId', 'name', 'role', 'active', 'locked', 'failedAttempts', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'loginId', 'name', 'role', 'active', 'locked', 'failedAttempts', 'createdAt', 'updatedAt'])
+        && data.id is int && data.id > 0
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.loginId is string && data.loginId.size() >= 4 && data.loginId.size() <= 15 && data.loginId.matches('^[A-Za-z][A-Za-z0-9_]{3,14}$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 40
+        && data.role is string && (data.role == 'Customer' || data.role == 'Service Center' || data.role == 'Mechanic' || data.role == 'Admin')
+        && data.active is bool
+        && data.locked is bool
+        && data.failedAttempts is int && data.failedAttempts >= 0 && data.failedAttempts <= 3
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['ownerUid', 'email', 'phone', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'email', 'phone', 'address', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() >= 6 && data.email.size() <= 50
+        && data.phone is string && data.phone.size() == 10 && data.phone.matches('^[6-9][0-9]{9}$')
+        && (!('address' in data) || (data.address is string && data.address.size() <= 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerUid', 'regNo', 'make', 'model', 'type', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'ownerUid', 'regNo', 'make', 'model', 'type', 'year', 'odometerKm', 'createdAt', 'updatedAt'])
+        && data.id is int && data.id > 0
+        && data.ownerId is int && data.ownerId > 0
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.regNo is string && data.regNo.size() >= 6 && data.regNo.size() <= 12 && data.regNo.matches('^[A-Z0-9]{6,12}$')
+        && data.make is string && data.make.size() >= 1 && data.make.size() <= 40
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 40
+        && data.type is string && (data.type == 'Car' || data.type == 'Bike' || data.type == 'Scooter' || data.type == 'Other')
+        && (!('year' in data) || (data.year is int && data.year >= 1990 && data.year <= 2030))
+        && (!('odometerKm' in data) || (data.odometerKm is int && data.odometerKm >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceCatalog(data) {
+      return data.keys().hasAll(['id', 'name', 'description', 'charge', 'durationDays', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'charge', 'durationDays', 'active', 'createdAt', 'updatedAt'])
+        && data.id is int && data.id > 0
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 40
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 100
+        && data.charge is number && data.charge >= 1 && data.charge <= 1000000
+        && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 30
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSparePart(data) {
+      return data.keys().hasAll(['id', 'name', 'unitPrice', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'unitPrice', 'active', 'createdAt', 'updatedAt'])
+        && data.id is int && data.id > 0
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 40
+        && data.unitPrice is number && data.unitPrice >= 1 && data.unitPrice <= 1000000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'id', 'customerId', 'customerUid', 'vehicleId', 'serviceCount', 'mechanicId',
+          'status', 'bookingDate', 'completedDate', 'serviceCharge', 'inspection',
+          'workSummary', 'labour', 'feedback', 'estDays', 'estDate', 'firstEstDate',
+          'estRevisions', 'estReason', 'reason', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'customerId', 'customerUid', 'vehicleId', 'serviceCount', 'mechanicId',
+          'status', 'bookingDate', 'completedDate', 'serviceCharge', 'inspection',
+          'workSummary', 'labour', 'feedback', 'estDays', 'estDate', 'firstEstDate',
+          'estRevisions', 'estReason', 'reason', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int && data.id > 0
+        && data.customerId is int && data.customerId > 0
+        && data.customerUid is string && data.customerUid == request.auth.uid && data.customerUid.size() <= 128 && data.customerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.vehicleId is int && data.vehicleId > 0
+        && data.serviceCount is int && data.serviceCount >= 1 && data.serviceCount <= 5
+        && data.mechanicId is int && data.mechanicId >= 0
+        && data.status is string && (
+          data.status == 'Pending' || data.status == 'Approved' || data.status == 'Inspection' ||
+          data.status == 'Assigned' || data.status == 'In Progress' || data.status == 'Completed' ||
+          data.status == 'Billed' || data.status == 'Closed' || data.status == 'Cancelled' || data.status == 'Rejected'
+        )
+        && data.bookingDate is string && data.bookingDate.size() == 10
+        && data.completedDate is string && data.completedDate.size() <= 10
+        && data.serviceCharge is number && data.serviceCharge >= 0
+        && data.inspection is string && data.inspection.size() <= 100
+        && data.workSummary is string && data.workSummary.size() <= 100
+        && data.labour is number && data.labour >= 0
+        && data.feedback is string && data.feedback.size() <= 100
+        && data.estDays is int && data.estDays >= 0 && data.estDays <= 180
+        && data.estDate is string && data.estDate.size() <= 10
+        && data.firstEstDate is string && data.firstEstDate.size() <= 10
+        && data.estRevisions is int && data.estRevisions >= 0
+        && data.estReason is string && data.estReason.size() <= 100
+        && data.reason is string && data.reason.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBill(data) {
+      return data.keys().hasAll([
+          'id', 'bookingId', 'customerUid', 'serviceCharge', 'labour', 'partsAmount',
+          'total', 'billDate', 'paid', 'payMode', 'payDate', 'payRef', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'bookingId', 'customerUid', 'serviceCharge', 'labour', 'partsAmount',
+          'total', 'billDate', 'paid', 'payMode', 'payDate', 'payRef', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int && data.id > 0
+        && data.bookingId is int && data.bookingId > 0
+        && data.customerUid is string && data.customerUid == request.auth.uid && data.customerUid.size() <= 128 && data.customerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.serviceCharge is number && data.serviceCharge >= 0
+        && data.labour is number && data.labour >= 0
+        && data.partsAmount is number && data.partsAmount >= 0
+        && data.total is number && data.total >= 0
+        && data.billDate is string && data.billDate.size() == 10
+        && data.paid is bool
+        && data.payMode is string && data.payMode.size() <= 20
+        && data.payDate is string && data.payDate.size() <= 10
+        && data.payRef is string && data.payRef.size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSnapshot(data) {
+      return data.keys().hasAll(['ownerUid', 'stateJson', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'stateJson', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.stateJson is string && data.stateJson.size() >= 2 && data.stateJson.size() <= 500000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId
+        && isValidUserPublic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'Customer' || isAdmin());
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(userId) && isAdmin();
+
+      // 2. /users/{userId}/private/{docId} (Split Collection PII Isolation + Master Gate)
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId)
+          && (
+            (request.auth.uid == userId && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid)
+            || isAdmin()
+          );
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(docId)
+          && request.auth.uid == userId
+          && isValidUserPrivate(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(docId)
+          && isValidUserPrivate(incoming())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (request.auth.uid == userId
+              && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'address', 'updatedAt']))
+            || isAdmin()
+          );
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // 3. /admins/{adminUid}
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow create: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid
+        && isBootstrappedAdmin()
+        && isValidAdminMarker(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 4. /vehicles/{vehicleId}
+    match /vehicles/{vehicleId} {
+      allow get: if isSignedIn() && isValidId(vehicleId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isSignedIn() && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['regNo', 'make', 'model', 'type', 'year', 'odometerKm', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(vehicleId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 5. /services/{serviceId}
+    match /services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId) && (existing().active == true || isAdmin());
+      allow create: if isSignedIn() && isValidId(serviceId)
+        && isValidServiceCatalog(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn() && isValidId(serviceId)
+        && isValidServiceCatalog(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'charge', 'durationDays', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(serviceId) && isAdmin();
+    }
+
+    // 6. /spareParts/{partId}
+    match /spareParts/{partId} {
+      allow get: if isSignedIn() && isValidId(partId) && (existing().active == true || isAdmin());
+      allow create: if isSignedIn() && isValidId(partId)
+        && isValidSparePart(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn() && isValidId(partId)
+        && isValidSparePart(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'unitPrice', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(partId) && isAdmin();
+    }
+
+    // 7. /bookings/{bookingId}
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (existing().customerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().customerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isSignedIn() && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().status != 'Closed' && existing().status != 'Cancelled' && existing().status != 'Rejected'
+            && existing().customerUid == request.auth.uid
+            && (existing().status == 'Pending' || existing().status == 'Approved')
+            && incoming().status == 'Cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reason', 'updatedAt']))
+          || (existing().status == 'Closed'
+            && existing().customerUid == request.auth.uid
+            && existing().feedback == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly(['feedback', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(bookingId) && isAdmin();
+    }
+
+    // 8. /bills/{billId}
+    match /bills/{billId} {
+      allow get: if isSignedIn() && isValidId(billId) && (existing().customerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().customerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(billId)
+        && isValidBill(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn() && isValidId(billId)
+        && isValidBill(incoming())
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().paid == false
+            && existing().customerUid == request.auth.uid
+            && incoming().paid == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paid', 'payMode', 'payDate', 'payRef', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(billId) && isAdmin();
+    }
+
+    // 9. /workspaces/{workspaceId}
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (request.auth.uid == workspaceId || isAdmin());
+      allow create: if isSignedIn() && isValidId(workspaceId) && request.auth.uid == workspaceId
+        && isValidWorkspaceSnapshot(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(workspaceId)
+        && isValidWorkspaceSnapshot(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth.uid == workspaceId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stateJson', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(workspaceId) && (request.auth.uid == workspaceId || isAdmin());
+    }
+  }
+}

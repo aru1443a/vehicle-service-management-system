@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public role and account state record for a VehicleCare user without PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number", "description": "Numeric user ID from VSM schema" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "loginId": { "type": "string", "minLength": 4, "maxLength": 15, "pattern": "^[A-Za-z][A-Za-z0-9_]{3,14}$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "role": { "type": "string", "enum": ["Customer", "Service Center", "Mechanic", "Admin"] },
+        "active": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "failedAttempts": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "loginId", "name", "role", "active", "locked", "failedAttempts", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII record for a user (email, phone, address).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 50 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[6-9][0-9]{9}$" },
+        "address": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "email", "phone", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted marker document granting Admin role permissions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Registered customer vehicle record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "ownerId": { "type": "number" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regNo": { "type": "string", "minLength": 6, "maxLength": 12, "pattern": "^[A-Z0-9]{6,12}$" },
+        "make": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "type": { "type": "string", "enum": ["Car", "Bike", "Scooter", "Other"] },
+        "year": { "type": "number" },
+        "odometerKm": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "ownerUid", "regNo", "make", "model", "type", "createdAt", "updatedAt"]
+    },
+    "ServiceCatalog": {
+      "title": "ServiceCatalog",
+      "description": "Service package definition in the Service Center catalogue.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "charge": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "description", "charge", "durationDays", "active", "createdAt", "updatedAt"]
+    },
+    "SparePart": {
+      "title": "SparePart",
+      "description": "Spare part item in the workshop catalogue.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "unitPrice": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "unitPrice", "active", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Multi-service vehicle booking and 8-stage workflow record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "customerId": { "type": "number" },
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "number" },
+        "serviceCount": { "type": "number" },
+        "mechanicId": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Inspection", "Assigned", "In Progress", "Completed", "Billed", "Closed", "Cancelled", "Rejected"]
+        },
+        "bookingDate": { "type": "string", "maxLength": 10 },
+        "completedDate": { "type": "string", "maxLength": 10 },
+        "serviceCharge": { "type": "number" },
+        "inspection": { "type": "string", "maxLength": 100 },
+        "workSummary": { "type": "string", "maxLength": 100 },
+        "labour": { "type": "number" },
+        "feedback": { "type": "string", "maxLength": 100 },
+        "estDays": { "type": "number" },
+        "estDate": { "type": "string", "maxLength": 10 },
+        "firstEstDate": { "type": "string", "maxLength": 10 },
+        "estRevisions": { "type": "number" },
+        "estReason": { "type": "string", "maxLength": 100 },
+        "reason": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "customerId",
+        "customerUid",
+        "vehicleId",
+        "serviceCount",
+        "mechanicId",
+        "status",
+        "bookingDate",
+        "completedDate",
+        "serviceCharge",
+        "inspection",
+        "workSummary",
+        "labour",
+        "feedback",
+        "estDays",
+        "estDate",
+        "firstEstDate",
+        "estRevisions",
+        "estReason",
+        "reason",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "Combined final invoice for a completed booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "bookingId": { "type": "number" },
+        "customerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceCharge": { "type": "number" },
+        "labour": { "type": "number" },
+        "partsAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "billDate": { "type": "string", "maxLength": 10 },
+        "paid": { "type": "boolean" },
+        "payMode": { "type": "string", "maxLength": 20 },
+        "payDate": { "type": "string", "maxLength": 10 },
+        "payRef": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookingId", "customerUid", "serviceCharge", "labour", "partsAmount", "total", "billDate", "paid", "payMode", "payDate", "payRef", "createdAt", "updatedAt"]
+    },
+    "WorkspaceSnapshot": {
+      "title": "WorkspaceSnapshot",
+      "description": "Per-user synchronized VehicleCare database document in Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stateJson": { "type": "string", "maxLength": 500000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "stateJson", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserPublic",
+      "description": "Public profile and role state for VehicleCare users."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": "UserPrivate",
+      "description": "Isolated PII subcollection for a user."
+    },
+    "/admins/{adminUid}": {
+      "schema": "AdminMarker",
+      "description": "Trusted Admin role marker documents."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": "Vehicle",
+      "description": "Registered customer vehicles."
+    },
+    "/services/{serviceId}": {
+      "schema": "ServiceCatalog",
+      "description": "Service packages offered by the Service Center."
+    },
+    "/spareParts/{partId}": {
+      "schema": "SparePart",
+      "description": "Workshop spare parts catalogue."
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Multi-service bookings and 8-stage workflow tracking."
+    },
+    "/bills/{billId}": {
+      "schema": "Bill",
+      "description": "Final bills generated for completed bookings."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": "WorkspaceSnapshot",
+      "description": "Synchronized VehicleCare database snapshot per authenticated Firebase user."
+    }
+  }
+}

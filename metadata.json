@@ -1,0 +1,6 @@
+{
+  "name": "VehicleCare Customer Portal",
+  "description": "Customer dashboard for monitoring registered vehicles, live 8-stage service tracking, multi-service bookings, and invoice billing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
